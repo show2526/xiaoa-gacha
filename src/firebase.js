@@ -44,6 +44,7 @@ try {
 }
 
 const SETS = "gachaSets";
+const USERS = "users";
 
 /* 即時訂閱所有扭蛋系列（後台改動，大家的畫面會自動更新） */
 export function subscribeSets(onData, onError) {
@@ -62,12 +63,30 @@ export const saveSet = (set) => setDoc(doc(db, SETS, set.id), set);
 export const patchSet = (id, fields) => updateDoc(doc(db, SETS, id), fields);
 export const removeSet = (id) => deleteDoc(doc(db, SETS, id));
 
-/* 管理者登入 */
+/* 玩家資料：users/{uid}，每個人一份 */
+export function subscribeProfile(uid, onData, onError) {
+  return onSnapshot(
+    doc(db, USERS, uid),
+    (snap) => onData({ exists: snap.exists(), data: snap.data(), fromCache: snap.metadata.fromCache }),
+    onError
+  );
+}
+export const createProfile = (uid, data) => setDoc(doc(db, USERS, uid), data);
+export const patchProfile = (uid, fields) => updateDoc(doc(db, USERS, uid), fields);
+export function subscribeAllProfiles(onData, onError) {
+  return onSnapshot(
+    collection(db, USERS),
+    (snap) => onData(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))),
+    onError
+  );
+}
+
+/* 登入（所有人都要用 Google 登入） */
 export function watchAuth(cb) {
   return onAuthStateChanged(auth, cb);
 }
 
-export async function signInAdmin() {
+export async function signInUser() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try {
@@ -81,4 +100,4 @@ export async function signInAdmin() {
   }
 }
 
-export const signOutAdmin = () => signOut(auth);
+export const signOutUser = () => signOut(auth);

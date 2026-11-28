@@ -10,10 +10,11 @@ import {
   Sparkles,
   CalendarDays,
   Lock,
+  LogOut,
   Image as ImageIcon,
   Pencil,
 } from "lucide-react";
-import { subscribeSets, saveSet, patchSet, removeSet, watchAuth, signInAdmin, signOutAdmin } from "./firebase.js";
+import { subscribeSets, saveSet, patchSet, removeSet, watchAuth, signInUser, signOutUser, subscribeProfile, createProfile, patchProfile, subscribeAllProfiles } from "./firebase.js";
 import { ADMIN_EMAIL } from "./config.js";
 
 /* ------------------------------------------------------------------ */
@@ -105,9 +106,9 @@ async function storageSet(key, shared, value) {
 /* ------------------------------------------------------------------ */
 
 export default function App() {
-  const [ready, setReady] = useState(false);
   const [tab, setTab] = useState("record");
   const [adminOpen, setAdminOpen] = useState(false);
+  const [playersOpen, setPlayersOpen] = useState(false);
 
   const [records, setRecords] = useState([]);
   const [drawCount, setDrawCount] = useState(0);
@@ -117,22 +118,10 @@ export default function App() {
   const [syncError, setSyncError] = useState(false);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileError, setProfileError] = useState(false);
 
   const [reveal, setReveal] = useState(null); // {phase:'shaking'|'result', item, setName}
-
-  useEffect(() => {
-    (async () => {
-      const [r, dc, col] = await Promise.all([
-        storageGet(STORAGE_KEYS.records, false, []),
-        storageGet(STORAGE_KEYS.drawCount, false, 0),
-        storageGet(STORAGE_KEYS.collection, false, []),
-      ]);
-      setRecords(r);
-      setDrawCount(dc);
-      setCollection(col);
-      setReady(true);
-    })();
-  }, []);
 
   /* 扭蛋系列放在雲端，所有人共用；後台一改，大家的畫面就跟著更新 */
   useEffect(() => {
@@ -163,6 +152,71 @@ export default function App() {
     []
   );
 
+  /* 玩家資料放在雲端 users/{uid}，換手機登入同一個帳號就能接著玩 */
+  const uidNow = user ? user.uid : null;
+  useEffect(() => {
+    setProfileLoaded(false);
+    setProfileError(false);
+    if (!uidNow) {
+      setRecords([]);
+      setDrawCount(0);
+      setCollection([]);
+      return;
+    }
+    let creating = false;
+    const timer = setTimeout(() => setProfileError(true), 15000);
+    const unsub = subscribeProfile(
+      uidNow,
+      async ({ exists, data, fromCache }) => {
+        if (exists) {
+          clearTimeout(timer);
+          setProfileError(false);
+          setRecords(data.records || []);
+          setDrawCount(data.drawCount || 0);
+          setCollection(data.collection || []);
+          setProfileLoaded(true);
+          return;
+        }
+        // 只有確定伺服器上真的沒有這份資料才建立，避免用快取的空結果蓋掉真資料
+        if (fromCache || creating) return;
+        creating = true;
+        let r = [], dc = 0, col = [];
+        try {
+          if (!localStorage.getItem("xahb-migrated")) {
+            [r, dc, col] = await Promise.all([
+              storageGet(STORAGE_KEYS.records, false, []),
+              storageGet(STORAGE_KEYS.drawCount, false, 0),
+              storageGet(STORAGE_KEYS.collection, false, []),
+            ]);
+            localStorage.setItem("xahb-migrated", "1");
+          }
+        } catch {}
+        try {
+          await createProfile(uidNow, {
+            email: user.email || "",
+            name: user.displayName || "",
+            records: r,
+            drawCount: dc,
+            collection: col,
+            createdMs: Date.now(),
+            lastSeenMs: Date.now(),
+          });
+        } catch (e) {
+          console.error(e);
+          setProfileError(true);
+        }
+      },
+      () => setProfileError(true)
+    );
+    const seen = setTimeout(() => patchProfile(uidNow, { lastSeenMs: Date.now() }).catch(() => {}), 6000);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(seen);
+      unsub();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uidNow]);
+
   const isAdmin =
     !!user &&
     !!ADMIN_EMAIL &&
@@ -179,18 +233,18 @@ export default function App() {
       const rec = { id: uid(), reason, date, points, ts: Date.now() };
       const next = [rec, ...records];
       setRecords(next);
-      storageSet(STORAGE_KEYS.records, false, next);
+      patchProfile(uidNow, { records: next }).catch(reportError);
     },
-    [records]
+    [records, uidNow]
   );
 
   const deleteRecord = useCallback(
     (id) => {
       const next = records.filter((r) => r.id !== id);
       setRecords(next);
-      storageSet(STORAGE_KEYS.records, false, next);
+      patchProfile(uidNow, { records: next }).catch(reportError);
     },
-    [records]
+    [records, uidNow]
   );
 
   /* ---------------- draw ---------------- */
@@ -213,8 +267,6 @@ export default function App() {
       }
 
       const nextDrawCount = drawCount + 1;
-      setDrawCount(nextDrawCount);
-      storageSet(STORAGE_KEYS.drawCount, false, nextDrawCount);
 
       const entry = {
         id: uid(),
@@ -228,15 +280,16 @@ export default function App() {
         date: TODAY(),
       };
       const nextCollection = [entry, ...collection];
+      setDrawCount(nextDrawCount);
       setCollection(nextCollection);
-      storageSet(STORAGE_KEYS.collection, false, nextCollection);
+      patchProfile(uidNow, { drawCount: nextDrawCount, collection: nextCollection }).catch(reportError);
 
       setReveal({ phase: "shaking", item: chosen, setName: set.name });
       setTimeout(() => {
         setReveal((cur) => (cur ? { ...cur, phase: "result" } : cur));
       }, 1100);
     },
-    [totalEarned, reveal, drawCount, collection]
+    [totalEarned, reveal, drawCount, collection, uidNow]
   );
 
   /* ---------------- admin: sets（寫入雲端資料庫） ---------------- */
@@ -339,7 +392,7 @@ export default function App() {
 
   const handleSignIn = useCallback(async () => {
     try {
-      await signInAdmin();
+      await signInUser();
     } catch (e) {
       if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return;
       console.error(e);
@@ -347,17 +400,36 @@ export default function App() {
     }
   }, []);
 
-  if (!ready || !setsLoaded) {
+  const loadingView = (text) => (
+    <div style={styles.appShell}>
+      <FontStyle />
+      <div style={{ ...styles.center, height: "100%" }}>
+        <div style={styles.loadingCapsule} />
+        <p style={{ color: "var(--text-muted)", marginTop: 16, fontSize: 14 }}>{text}</p>
+      </div>
+    </div>
+  );
+
+  if (!authReady || !setsLoaded) return loadingView("集點簿載入中…");
+  if (!user) return <LoginScreen onSignIn={handleSignIn} />;
+  if (profileError && !profileLoaded) {
     return (
       <div style={styles.appShell}>
         <FontStyle />
-        <div style={{ ...styles.center, height: "100%" }}>
-          <div style={styles.loadingCapsule} />
-          <p style={{ color: "var(--text-muted)", marginTop: 16, fontSize: 14 }}>集點簿載入中…</p>
+        <div style={{ ...styles.center, height: "100%", padding: 30, textAlign: "center", gap: 14 }}>
+          <p style={{ fontSize: 14, lineHeight: 1.7 }}>
+            讀取你的資料失敗了。請確認網路連線後重新整理；
+            如果一直這樣，可能是管理者還沒完成設定。
+          </p>
+          <button style={{ ...styles.primaryBtn, flex: "none", padding: "10px 20px" }} onClick={() => window.location.reload()}>
+            重新整理
+          </button>
+          <button style={styles.smallGhostBtn} onClick={signOutUser}>登出</button>
         </div>
       </div>
     );
   }
+  if (!profileLoaded) return loadingView("讀取你的集點資料中…");
 
   return (
     <div style={styles.appShell}>
@@ -382,6 +454,9 @@ export default function App() {
           </div>
           <button aria-label="後台管理" onClick={() => setAdminOpen(true)} style={styles.iconBtn}>
             <Settings size={18} color="var(--text-muted)" />
+          </button>
+          <button aria-label="登出" onClick={() => window.confirm("要登出嗎？資料都存在雲端，下次登入就會回來。") && signOutUser()} style={styles.iconBtn}>
+            <LogOut size={18} color="var(--text-muted)" />
           </button>
         </div>
       </header>
@@ -422,15 +497,17 @@ export default function App() {
           authReady={authReady}
           onClose={() => setAdminOpen(false)}
           onSignIn={handleSignIn}
-          onSignOut={signOutAdmin}
+          onSignOut={signOutUser}
         />
       )}
-      {adminOpen && isAdmin && (
+      {adminOpen && isAdmin && playersOpen && <PlayersPanel onBack={() => setPlayersOpen(false)} />}
+      {adminOpen && isAdmin && !playersOpen && (
         <AdminPanel
+          onOpenPlayers={() => setPlayersOpen(true)}
           gachaSets={gachaSets}
           onClose={() => setAdminOpen(false)}
           onSignOut={() => {
-            signOutAdmin();
+            signOutUser();
             setAdminOpen(false);
           }}
           onAddSet={addSet}
@@ -876,7 +953,7 @@ function CollectionTab({ gachaSets, collection }) {
 
 const blankItem = (weight) => ({ name: "", description: "", emoji: "🎁", image: null, weight });
 
-function AdminPanel({ gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
+function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
   const [editingId, setEditingId] = useState(null); // null = 新增模式
   const [name, setName] = useState("");
   const [normals, setNormals] = useState([
@@ -1015,6 +1092,9 @@ function AdminPanel({ gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onTo
         <div style={styles.adminHeader}>
           <p style={{ fontWeight: 700, fontSize: 16 }}>後台管理</p>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button style={styles.smallGhostBtn} onClick={onOpenPlayers}>
+              玩家
+            </button>
             <button style={styles.smallGhostBtn} onClick={onSignOut}>
               登出
             </button>
@@ -1124,6 +1204,89 @@ function AdminPanel({ gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onTo
 /* ------------------------------------------------------------------ */
 /*  Small pieces                                                        */
 /* ------------------------------------------------------------------ */
+
+function LoginScreen({ onSignIn }) {
+  return (
+    <div style={styles.appShell}>
+      <FontStyle />
+      <div style={{ ...styles.center, height: "100%", padding: 30, textAlign: "center", gap: 14 }}>
+        <div style={{ ...styles.mascot, width: 64, height: 64 }}>
+          <div style={styles.mascotTop} />
+          <div style={styles.mascotBottom} />
+        </div>
+        <h1 style={{ ...styles.title, fontSize: 24 }}>小啊好棒集點簿</h1>
+        <p style={{ fontSize: 14, lineHeight: 1.8, color: "var(--text-muted)" }}>
+          登入後，你的好棒點和收藏
+          <br />
+          會存在雲端，換手機也不會不見
+        </p>
+        <button style={{ ...styles.primaryBtn, flex: "none", padding: "13px 26px", marginTop: 6 }} onClick={onSignIn}>
+          用 Google 登入
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PlayersPanel({ onBack }) {
+  const [players, setPlayers] = useState(null);
+  const [err, setErr] = useState(false);
+  const [openId, setOpenId] = useState(null);
+  useEffect(() => subscribeAllProfiles(setPlayers, () => setErr(true)), []);
+  const list = (players || []).slice().sort((a, b) => (b.lastSeenMs || 0) - (a.lastSeenMs || 0));
+  const fmt = (ms) => (ms ? new Date(ms).toLocaleString("zh-TW", { hour12: false }) : "—");
+  return (
+    <div style={styles.modalOverlay}>
+      <div style={styles.adminSheet}>
+        <div style={styles.adminHeader}>
+          <p style={{ fontWeight: 700, fontSize: 16 }}>玩家（{list.length}）</p>
+          <button style={styles.smallGhostBtn} onClick={onBack}>返回後台</button>
+        </div>
+        <div style={styles.adminBody}>
+          {err ? (
+            <EmptyState text="讀取失敗，請確認規則已更新" />
+          ) : players === null ? (
+            <EmptyState text="載入中…" />
+          ) : list.length === 0 ? (
+            <EmptyState text="還沒有玩家登入過" />
+          ) : (
+            list.map((p) => {
+              const earned = (p.records || []).reduce((s, r) => s + r.points, 0);
+              const avail = earned - (p.drawCount || 0) * POINTS_PER_DRAW;
+              const open = openId === p.uid;
+              return (
+                <section key={p.uid} style={styles.card}>
+                  <div onClick={() => setOpenId(open ? null : p.uid)} style={{ cursor: "pointer" }}>
+                    <p style={{ fontWeight: 700, fontSize: 14 }}>{p.name || p.email}</p>
+                    <p style={{ fontSize: 11, color: "var(--text-muted)" }}>{p.email}</p>
+                    <p style={{ fontSize: 12, marginTop: 6, lineHeight: 1.7 }}>
+                      目前 {avail} 點 ・ 累積 {earned} 點 ・ 抽過 {p.drawCount || 0} 次 ・ 收藏 {(p.collection || []).length} 個
+                    </p>
+                    <p style={{ fontSize: 11, color: "var(--text-muted)" }}>最後上線：{fmt(p.lastSeenMs)}</p>
+                  </div>
+                  {open && (
+                    <div style={{ marginTop: 10, fontSize: 12, lineHeight: 1.7 }}>
+                      <p style={styles.miniLabel}>最近記錄</p>
+                      {(p.records || []).slice(0, 15).map((r) => (
+                        <p key={r.id}>{formatDate(r.date)}　{r.reason}　+{r.points}</p>
+                      ))}
+                      <p style={{ ...styles.miniLabel, marginTop: 8 }}>收藏</p>
+                      <p>
+                        {(p.collection || []).length === 0
+                          ? "還沒有"
+                          : (p.collection || []).slice(0, 30).map((c) => `${c.itemEmoji || ""}${c.itemName}`).join("、")}
+                      </p>
+                    </div>
+                  )}
+                </section>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function TabButton({ icon: Icon, label, active, onClick }) {
   return (
