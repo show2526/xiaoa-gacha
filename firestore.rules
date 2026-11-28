@@ -7,7 +7,7 @@ service cloud.firestore {
       allow read: if true;
       allow write: if request.auth != null
                    && request.auth.token.email_verified == true
-                   && request.auth.token.email == 'ADMIN_EMAIL_HERE';
+                   && request.auth.token.email == 'showtongli@gmail.com';
     }
 
     // 其他資料一律不開放
