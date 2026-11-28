@@ -13,6 +13,8 @@ import {
   Image as ImageIcon,
   Pencil,
 } from "lucide-react";
+import { subscribeSets, saveSet, patchSet, removeSet, watchAuth, signInAdmin, signOutAdmin } from "./firebase.js";
+import { ADMIN_EMAIL } from "./config.js";
 
 /* ------------------------------------------------------------------ */
 /*  常數                                                               */
@@ -28,7 +30,6 @@ const STORAGE_KEYS = {
   records: "xahb-records",
   drawCount: "xahb-draw-count",
   collection: "xahb-collection",
-  gachaSets: "xahb-gacha-sets",
 };
 
 
@@ -112,24 +113,61 @@ export default function App() {
   const [drawCount, setDrawCount] = useState(0);
   const [collection, setCollection] = useState([]);
   const [gachaSets, setGachaSets] = useState([]);
+  const [setsLoaded, setSetsLoaded] = useState(false);
+  const [syncError, setSyncError] = useState(false);
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
 
   const [reveal, setReveal] = useState(null); // {phase:'shaking'|'result', item, setName}
 
   useEffect(() => {
     (async () => {
-      const [r, dc, col, sets] = await Promise.all([
+      const [r, dc, col] = await Promise.all([
         storageGet(STORAGE_KEYS.records, false, []),
         storageGet(STORAGE_KEYS.drawCount, false, 0),
         storageGet(STORAGE_KEYS.collection, false, []),
-        storageGet(STORAGE_KEYS.gachaSets, true, null),
       ]);
       setRecords(r);
       setDrawCount(dc);
       setCollection(col);
-      setGachaSets(sets || []);
       setReady(true);
     })();
   }, []);
+
+  /* 扭蛋系列放在雲端，所有人共用；後台一改，大家的畫面就跟著更新 */
+  useEffect(() => {
+    const timer = setTimeout(() => setSetsLoaded(true), 5000); // 連不上雲端時，不要一直卡在載入畫面
+    const unsub = subscribeSets(
+      (sets) => {
+        setGachaSets(sets);
+        setSyncError(false);
+        setSetsLoaded(true);
+      },
+      () => {
+        setSyncError(true);
+        setSetsLoaded(true);
+      }
+    );
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
+  }, []);
+
+  useEffect(
+    () =>
+      watchAuth((u) => {
+        setUser(u);
+        setAuthReady(true);
+      }),
+    []
+  );
+
+  const isAdmin =
+    !!user &&
+    !!ADMIN_EMAIL &&
+    !!user.email &&
+    user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
   const totalEarned = records.reduce((s, r) => s + r.points, 0);
   const available = totalEarned - drawCount * POINTS_PER_DRAW;
@@ -186,7 +224,6 @@ export default function App() {
         itemName: chosen.name,
         itemDescription: chosen.description || "",
         itemEmoji: chosen.emoji,
-        itemImage: chosen.image || null,
         isSpecial: chosen.isSpecial,
         date: TODAY(),
       };
@@ -202,94 +239,115 @@ export default function App() {
     [totalEarned, reveal, drawCount, collection]
   );
 
-  /* ---------------- admin: sets ---------------- */
-  const saveSets = useCallback((next) => {
-    setGachaSets(next);
-    storageSet(STORAGE_KEYS.gachaSets, true, next);
-  }, []);
+  /* ---------------- admin: sets（寫入雲端資料庫） ---------------- */
+  const reportError = (e) => {
+    console.error(e);
+    window.alert(
+      e && e.code === "permission-denied"
+        ? "儲存失敗：這個帳號沒有後台權限，請確認用管理者的 Google 帳號登入。"
+        : "儲存失敗，請確認網路連線後再試一次。"
+    );
+  };
 
-  const addSet = useCallback(
-    (name, normalItems, specialItem) => {
-      const newSet = {
-        id: uid(),
-        name,
-        createdAt: TODAY(),
-        active: true,
-        items: [
-          ...normalItems.map((it) => ({
-            id: uid(),
-            name: it.name,
-            description: it.description,
-            emoji: it.emoji,
-            image: it.image || null,
-            weight: Number(it.weight) || DEFAULT_WEIGHT_NORMAL,
-            isSpecial: false,
-          })),
-          {
-            id: uid(),
-            name: specialItem.name,
-            description: specialItem.description,
-            emoji: specialItem.emoji,
-            image: specialItem.image || null,
-            weight: Number(specialItem.weight) || DEFAULT_WEIGHT_SPECIAL,
-            isSpecial: true,
-          },
-        ],
-      };
-      saveSets([newSet, ...gachaSets]);
-    },
-    [gachaSets, saveSets]
-  );
+  const tooBig = (set) => {
+    if (JSON.stringify(set).length > 900000) {
+      window.alert("這個系列的圖片加起來太大了，請換小一點的圖片，或少上傳幾張。");
+      return true;
+    }
+    return false;
+  };
+
+  const addSet = useCallback((name, normalItems, specialItem) => {
+    const newSet = {
+      id: uid(),
+      name,
+      createdAt: TODAY(),
+      createdMs: Date.now(),
+      active: true,
+      items: [
+        ...normalItems.map((it) => ({
+          id: uid(),
+          name: it.name,
+          description: it.description,
+          emoji: it.emoji,
+          image: it.image || null,
+          weight: Number(it.weight) || DEFAULT_WEIGHT_NORMAL,
+          isSpecial: false,
+        })),
+        {
+          id: uid(),
+          name: specialItem.name,
+          description: specialItem.description,
+          emoji: specialItem.emoji,
+          image: specialItem.image || null,
+          weight: Number(specialItem.weight) || DEFAULT_WEIGHT_SPECIAL,
+          isSpecial: true,
+        },
+      ],
+    };
+    if (tooBig(newSet)) return false;
+    saveSet(newSet).catch(reportError);
+    return true;
+  }, []);
 
   const updateSet = useCallback(
     (setId, name, normalItems, specialItem) => {
-      saveSets(
-        gachaSets.map((s) => {
-          if (s.id !== setId) return s;
-          const oldNormals = s.items.filter((it) => !it.isSpecial);
-          const oldSpecial = s.items.find((it) => it.isSpecial);
-          const items = [
-            ...normalItems.map((it, i) => ({
-              id: oldNormals[i]?.id || uid(),
-              name: it.name,
-              description: it.description,
-              emoji: it.emoji,
-              image: it.image || null,
-              weight: Number(it.weight) || DEFAULT_WEIGHT_NORMAL,
-              isSpecial: false,
-            })),
-            {
-              id: oldSpecial?.id || uid(),
-              name: specialItem.name,
-              description: specialItem.description,
-              emoji: specialItem.emoji,
-              image: specialItem.image || null,
-              weight: Number(specialItem.weight) || DEFAULT_WEIGHT_SPECIAL,
-              isSpecial: true,
-            },
-          ];
-          return { ...s, name, items };
-        })
-      );
+      const s0 = gachaSets.find((x) => x.id === setId);
+      if (!s0) return false;
+      const oldNormals = s0.items.filter((it) => !it.isSpecial);
+      const oldSpecial = s0.items.find((it) => it.isSpecial);
+      const items = [
+        ...normalItems.map((it, i) => ({
+          id: oldNormals[i]?.id || uid(),
+          name: it.name,
+          description: it.description,
+          emoji: it.emoji,
+          image: it.image || null,
+          weight: Number(it.weight) || DEFAULT_WEIGHT_NORMAL,
+          isSpecial: false,
+        })),
+        {
+          id: oldSpecial?.id || uid(),
+          name: specialItem.name,
+          description: specialItem.description,
+          emoji: specialItem.emoji,
+          image: specialItem.image || null,
+          weight: Number(specialItem.weight) || DEFAULT_WEIGHT_SPECIAL,
+          isSpecial: true,
+        },
+      ];
+      const next = { ...s0, name, items };
+      if (tooBig(next)) return false;
+      saveSet(next).catch(reportError);
+      return true;
     },
-    [gachaSets, saveSets]
+    [gachaSets]
   );
 
   const toggleActive = useCallback(
     (id) => {
-      saveSets(gachaSets.map((s) => (s.id === id ? { ...s, active: !s.active } : s)));
+      const s0 = gachaSets.find((x) => x.id === id);
+      if (!s0) return;
+      patchSet(id, { active: !s0.active }).catch(reportError);
     },
-    [gachaSets, saveSets]
+    [gachaSets]
   );
 
-  const deleteSet = useCallback(
-    (id) => {
-      saveSets(gachaSets.filter((s) => s.id !== id));
-    },
-    [gachaSets, saveSets]
-  );
+  const deleteSet = useCallback((id) => {
+    removeSet(id).catch(reportError);
+  }, []);
 
-  if (!ready) {
+  const handleSignIn = useCallback(async () => {
+    try {
+      await signInAdmin();
+    } catch (e) {
+      if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return;
+      console.error(e);
+      window.alert("登入失敗，請再試一次。");
+    }
+  }, []);
+
+  if (!ready || !setsLoaded) {
     return (
       <div style={styles.appShell}>
         <FontStyle />
@@ -330,6 +388,9 @@ export default function App() {
 
       {/* Content */}
       <main style={styles.main}>
+        {syncError && (
+          <p style={styles.syncBanner}>目前連不上雲端，扭蛋系列可能不是最新的。請確認網路後重新整理。</p>
+        )}
         {tab === "record" && (
           <RecordTab records={records} onAdd={addRecord} onDelete={deleteRecord} totalEarned={totalEarned} />
         )}
@@ -355,16 +416,71 @@ export default function App() {
       {reveal && <RevealModal reveal={reveal} onClose={() => setReveal(null)} />}
 
       {/* Admin */}
-      {adminOpen && (
+      {adminOpen && !isAdmin && (
+        <AdminGate
+          user={user}
+          authReady={authReady}
+          onClose={() => setAdminOpen(false)}
+          onSignIn={handleSignIn}
+          onSignOut={signOutAdmin}
+        />
+      )}
+      {adminOpen && isAdmin && (
         <AdminPanel
           gachaSets={gachaSets}
           onClose={() => setAdminOpen(false)}
+          onSignOut={() => {
+            signOutAdmin();
+            setAdminOpen(false);
+          }}
           onAddSet={addSet}
           onUpdateSet={updateSet}
           onToggleActive={toggleActive}
           onDeleteSet={deleteSet}
         />
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Admin Gate：後台要用管理者的 Google 帳號登入                          */
+/* ------------------------------------------------------------------ */
+
+function AdminGate({ user, authReady, onClose, onSignIn, onSignOut }) {
+  return (
+    <div style={styles.modalOverlay}>
+      <div style={{ ...styles.adminSheet, height: "auto", minHeight: 280 }}>
+        <div style={styles.adminHeader}>
+          <p style={{ fontWeight: 700, fontSize: 16 }}>後台管理</p>
+          <button onClick={onClose} style={styles.iconBtn}>
+            <X size={18} color="var(--text-muted)" />
+          </button>
+        </div>
+        <div style={{ ...styles.adminBody, alignItems: "center", textAlign: "center", padding: "30px 22px 36px", gap: 14 }}>
+          {!authReady ? (
+            <p style={{ color: "var(--text-muted)", fontSize: 14 }}>確認登入狀態中…</p>
+          ) : !user ? (
+            <>
+              <Lock size={28} color="var(--pink-text)" />
+              <p style={{ fontSize: 14, lineHeight: 1.7 }}>後台只有管理者能進入，請用管理者的 Google 帳號登入。</p>
+              <button style={{ ...styles.primaryBtn, flex: "none", padding: "12px 22px" }} onClick={onSignIn}>
+                用 Google 登入
+              </button>
+            </>
+          ) : (
+            <>
+              <Lock size={28} color="var(--pink-text)" />
+              <p style={{ fontSize: 14, lineHeight: 1.7 }}>
+                {user.email} 不是管理者帳號，沒辦法進入後台。
+              </p>
+              <button style={styles.smallGhostBtn} onClick={onSignOut}>
+                登出，換另一個帳號
+              </button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -760,7 +876,7 @@ function CollectionTab({ gachaSets, collection }) {
 
 const blankItem = (weight) => ({ name: "", description: "", emoji: "🎁", image: null, weight });
 
-function AdminPanel({ gachaSets, onClose, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
+function AdminPanel({ gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
   const [editingId, setEditingId] = useState(null); // null = 新增模式
   const [name, setName] = useState("");
   const [normals, setNormals] = useState([
@@ -811,12 +927,10 @@ function AdminPanel({ gachaSets, onClose, onAddSet, onUpdateSet, onToggleActive,
 
   const submit = () => {
     if (!valid) return;
-    if (editingId) {
-      onUpdateSet(editingId, name.trim(), normals, special);
-    } else {
-      onAddSet(name.trim(), normals, special);
-    }
-    resetForm();
+    const ok = editingId
+      ? onUpdateSet(editingId, name.trim(), normals, special)
+      : onAddSet(name.trim(), normals, special);
+    if (ok !== false) resetForm();
   };
 
   const handleImagePick = async (e, isSpecialItem, i) => {
@@ -900,15 +1014,20 @@ function AdminPanel({ gachaSets, onClose, onAddSet, onUpdateSet, onToggleActive,
       <div style={styles.adminSheet}>
         <div style={styles.adminHeader}>
           <p style={{ fontWeight: 700, fontSize: 16 }}>後台管理</p>
-          <button
-            onClick={() => {
-              resetForm();
-              onClose();
-            }}
-            style={styles.iconBtn}
-          >
-            <X size={18} color="var(--text-muted)" />
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button style={styles.smallGhostBtn} onClick={onSignOut}>
+              登出
+            </button>
+            <button
+              onClick={() => {
+                resetForm();
+                onClose();
+              }}
+              style={styles.iconBtn}
+            >
+              <X size={18} color="var(--text-muted)" />
+            </button>
+          </div>
         </div>
 
         <div style={styles.adminBody}>
@@ -1149,6 +1268,7 @@ const styles = {
   detailCard: { width: "100%", maxWidth: 420, background: "var(--surface)", borderRadius: "24px 24px 0 0", padding: "34px 24px 34px", display: "flex", flexDirection: "column", alignItems: "center", border: "1px solid var(--border)", borderBottom: "none", position: "relative" },
   detailClose: { position: "absolute", top: 14, right: 14, width: 30, height: 30, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
   detailCount: { background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--gold-text)", fontWeight: 700, fontSize: 12.5, borderRadius: 999, padding: "5px 14px" },
+  syncBanner: { background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 12px", fontSize: 12, lineHeight: 1.6, marginBottom: 12 },
   adminSheet: { width: "100%", maxWidth: 420, height: "88%", background: "var(--bg)", borderRadius: "22px 22px 0 0", display: "flex", flexDirection: "column", border: "1px solid var(--border)", borderBottom: "none" },
   adminHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 18px", borderBottom: "1px solid var(--border)", flexShrink: 0 },
   adminBody: { flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 20 },

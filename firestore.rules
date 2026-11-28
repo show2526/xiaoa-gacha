@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 扭蛋系列：所有人都能讀（大家才抽得到），只有管理者能新增、修改、刪除
+    match /gachaSets/{setId} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true
+                   && request.auth.token.email == 'ADMIN_EMAIL_HERE';
+    }
+
+    // 其他資料一律不開放
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
