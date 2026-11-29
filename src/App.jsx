@@ -729,9 +729,6 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 2 }}>
-      <p style={styles.sectionTitle}>{activeSets.length > 1 ? "目前上架的系列" : "目前系列"}</p>
-      <p style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 18, marginTop: -10 }}>{activeSets.map((s) => s.name).join("、")}</p>
-
       <img
         src={`${import.meta.env.BASE_URL}machine.png`}
         alt="扭蛋機"
@@ -1028,10 +1025,12 @@ function CollectionTab({ gachaSets, collection }) {
   const [selected, setSelected] = useState(null); // {item, setName, count}
   const [viewerSrc, setViewerSrc] = useState(null);
 
-  if (gachaSets.length === 0) {
-    return <EmptyState text="後台還沒有上架任何扭蛋系列" />;
-  }
+  // 還沒抽到任何一顆的系列完全不顯示，抽到之後才會出現
+  const visibleSets = gachaSets.filter((set) => collection.some((c) => c.setId === set.id));
   const totalOwned = collection.length;
+  if (visibleSets.length === 0) {
+    return <EmptyState text="還沒有抽到任何扭蛋，去轉一顆吧！" />;
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -1039,7 +1038,7 @@ function CollectionTab({ gachaSets, collection }) {
         <p style={styles.sectionTitle}>扭蛋收藏</p>
         <p style={{ color: "var(--text-muted)", fontSize: 12.5 }}>共抽中 {totalOwned} 顆</p>
       </div>
-      {gachaSets.map((set) => {
+      {visibleSets.map((set) => {
         const owned = collection.filter((c) => c.setId === set.id);
         const countFor = (itemId) => owned.filter((o) => o.itemId === itemId).length;
         return (
