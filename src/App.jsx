@@ -443,8 +443,8 @@ export default function App() {
             <div style={styles.mascotBottom} />
           </div>
           <div>
-            <h1 style={styles.title}>小啊好棒集點簿</h1>
-            <p style={styles.subtitle}>每天做到，就集一點好棒點</p>
+            <h1 style={styles.title}>好棒集點簿</h1>
+            <p style={styles.subtitle}>每天好棒，集點集點！</p>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1214,7 +1214,7 @@ function LoginScreen({ onSignIn }) {
           <div style={styles.mascotTop} />
           <div style={styles.mascotBottom} />
         </div>
-        <h1 style={{ ...styles.title, fontSize: 24 }}>小啊好棒集點簿</h1>
+        <h1 style={{ ...styles.title, fontSize: 24 }}>好棒集點簿</h1>
         <p style={{ fontSize: 14, lineHeight: 1.8, color: "var(--text-muted)" }}>
           登入後，你的好棒點和收藏
           <br />
@@ -1386,14 +1386,14 @@ const styles = {
     borderBottom: "1px solid var(--border)",
     flexShrink: 0,
   },
-  mascot: { width: 30, height: 30, position: "relative" },
+  mascot: { width: 30, height: 30, position: "relative", flexShrink: 0 },
   mascotTop: { position: "absolute", top: 0, width: 30, height: 16, background: "var(--pink)", borderRadius: "15px 15px 0 0" },
   mascotBottom: { position: "absolute", bottom: 0, width: 30, height: 16, background: "var(--teal)", borderRadius: "0 0 15px 15px" },
-  title: { fontFamily: "'Noto Sans TC', sans-serif", fontWeight: 900, fontSize: 16.5, lineHeight: 1.1, margin: 0 },
-  subtitle: { color: "var(--text-muted)", fontSize: 11, margin: "2px 0 0" },
-  pointPill: { display: "flex", alignItems: "baseline", gap: 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 999, padding: "5px 10px" },
+  title: { whiteSpace: "nowrap", fontFamily: "'Noto Sans TC', sans-serif", fontWeight: 900, fontSize: 16.5, lineHeight: 1.1, margin: 0 },
+  subtitle: { whiteSpace: "nowrap", color: "var(--text-muted)", fontSize: 11, margin: "2px 0 0" },
+  pointPill: { flexShrink: 0, whiteSpace: "nowrap", display: "flex", alignItems: "baseline", gap: 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 999, padding: "5px 10px" },
   pointPillNum: { fontFamily: "'Baloo 2', sans-serif", fontWeight: 800, color: "var(--gold-text)", fontSize: 15 },
-  pointPillLabel: { fontSize: 11, color: "var(--text-muted)" },
+  pointPillLabel: { fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" },
   iconBtn: { width: 32, height: 32, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
   main: { flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", padding: "16px 16px 16px" },
   tabBar: { display: "flex", borderTop: "1px solid var(--border)", background: "var(--surface)", flexShrink: 0, paddingBottom: "env(safe-area-inset-bottom)" },
