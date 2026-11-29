@@ -52,7 +52,7 @@ function itemWeight(it) {
 }
 
 /* 讀取圖片檔案並壓縮成較小的 dataURL，避免超出儲存空間限制 */
-function fileToCompressedDataUrl(file, maxDim = 260, quality = 0.75) {
+function fileToCompressedDataUrl(file, maxDim = 640, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("讀取檔案失敗"));
@@ -915,8 +915,118 @@ function RevealModal({ reveal, onClose }) {
 /*  Collection Tab                                                      */
 /* ------------------------------------------------------------------ */
 
+/* 全螢幕看圖：雙指縮放、單指拖曳、雙擊放大/還原、滑鼠滾輪縮放 */
+function ImageViewer({ src, alt, onClose }) {
+  const [view, setView] = useState({ s: 1, x: 0, y: 0 });
+  const imgRef = useState(() => ({ current: null }))[0];
+  const gest = useState(() => ({ pts: new Map(), startDist: 0, startS: 1, moved: false, lastTap: 0 }))[0];
+  const MAX_S = 6;
+
+  const clampView = (v) => {
+    const el = imgRef.current;
+    const w = el ? el.offsetWidth : 300;
+    const h = el ? el.offsetHeight : 300;
+    const s = Math.min(MAX_S, Math.max(1, v.s));
+    const mx = Math.max(0, (w * s - window.innerWidth) / 2) + (s > 1 ? 40 : 0);
+    const my = Math.max(0, (h * s - window.innerHeight) / 2) + (s > 1 ? 40 : 0);
+    return { s, x: s === 1 ? 0 : Math.max(-mx, Math.min(mx, v.x)), y: s === 1 ? 0 : Math.max(-my, Math.min(my, v.y)) };
+  };
+  const dist = () => {
+    const [a, b] = [...gest.pts.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  const down = (e) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    gest.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    gest.moved = false;
+    if (gest.pts.size === 2) {
+      gest.startDist = dist();
+      gest.startS = view.s;
+    }
+  };
+  const move = (e) => {
+    const prev = gest.pts.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    if (gest.pts.size === 2) {
+      gest.pts.set(e.pointerId, cur);
+      const d = dist();
+      gest.moved = true;
+      if (gest.startDist > 0) setView((v) => clampView({ ...v, s: gest.startS * (d / gest.startDist) }));
+    } else {
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
+      if (Math.abs(dx) + Math.abs(dy) > 2) gest.moved = true;
+      gest.pts.set(e.pointerId, cur);
+      setView((v) => (v.s > 1 ? clampView({ ...v, x: v.x + dx, y: v.y + dy }) : v));
+    }
+  };
+  const up = (e) => {
+    const wasSingle = gest.pts.size === 1;
+    gest.pts.delete(e.pointerId);
+    if (wasSingle && !gest.moved) {
+      const now = Date.now();
+      if (now - gest.lastTap < 300) {
+        setView((v) => (v.s > 1 ? { s: 1, x: 0, y: 0 } : clampView({ s: 2.5, x: 0, y: 0 })));
+        gest.lastTap = 0;
+      } else gest.lastTap = now;
+    }
+    if (gest.pts.size === 1) gest.startS = view.s;
+  };
+  const zoomBy = (f) => setView((v) => clampView({ ...v, s: v.s * f }));
+
+  const ctrlBtn = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,0.9)", color: "#402A4D", fontSize: 22, fontWeight: 700, cursor: "pointer" };
+
+  return (
+    <div
+      style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(20,12,28,0.94)", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "none", overflow: "hidden" }}
+      onClick={(e) => e.target === e.currentTarget && view.s === 1 && onClose()}
+      onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)}
+    >
+      <img
+        ref={(el) => (imgRef.current = el)}
+        src={src}
+        alt={alt}
+        draggable={false}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        style={{
+          maxWidth: "100vw",
+          maxHeight: "100vh",
+          objectFit: "contain",
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+          transition: gest.pts.size ? "none" : "transform 0.18s ease",
+          touchAction: "none",
+          userSelect: "none",
+          WebkitUserSelect: "none",
+          cursor: view.s > 1 ? "grab" : "zoom-in",
+        }}
+      />
+      <button aria-label="關閉" onClick={onClose} style={{ ...ctrlBtn, position: "absolute", top: "calc(env(safe-area-inset-top) + 14px)", right: 14, width: 40, height: 40, fontSize: 18 }}>
+        ✕
+      </button>
+      <div style={{ position: "absolute", bottom: "calc(env(safe-area-inset-bottom) + 22px)", left: 0, right: 0, display: "flex", justifyContent: "center", alignItems: "center", gap: 12 }}>
+        <button aria-label="縮小" style={ctrlBtn} onClick={() => zoomBy(1 / 1.4)}>−</button>
+        <button style={{ ...ctrlBtn, width: "auto", padding: "0 16px", fontSize: 14 }} onClick={() => setView({ s: 1, x: 0, y: 0 })}>
+          {Math.round(view.s * 100)}%
+        </button>
+        <button aria-label="放大" style={ctrlBtn} onClick={() => zoomBy(1.4)}>＋</button>
+      </div>
+      {view.s === 1 && (
+        <p style={{ position: "absolute", top: "calc(env(safe-area-inset-top) + 24px)", left: 0, right: 0, textAlign: "center", color: "rgba(255,255,255,0.7)", fontSize: 12, pointerEvents: "none" }}>
+          雙指或點兩下可以放大
+        </p>
+      )}
+    </div>
+  );
+}
+
 function CollectionTab({ gachaSets, collection }) {
   const [selected, setSelected] = useState(null); // {item, setName, count}
+  const [viewerSrc, setViewerSrc] = useState(null);
 
   if (gachaSets.length === 0) {
     return <EmptyState text="後台還沒有上架任何扭蛋系列" />;
@@ -982,11 +1092,26 @@ function CollectionTab({ gachaSets, collection }) {
             <p style={{ color: "var(--text-muted)", fontSize: 12.5, marginBottom: 4 }}>{selected.setName}</p>
             {selected.item.isSpecial && <p style={styles.limitedBadge}>限定隱藏款</p>}
             {selected.item.image ? (
+              <>
               <img
                 src={selected.item.image}
                 alt={selected.item.name}
-                style={selected.item.isSpecial ? styles.resultImageSpecial : styles.resultImage}
+                onClick={() => setViewerSrc(selected.item.image)}
+                style={{
+                  width: "100%",
+                  maxWidth: 300,
+                  height: "auto",
+                  maxHeight: "46vh",
+                  objectFit: "contain",
+                  borderRadius: 20,
+                  marginBottom: 6,
+                  cursor: "zoom-in",
+                  border: selected.item.isSpecial ? "2px solid var(--gold)" : "1px solid var(--border)",
+                  boxShadow: selected.item.isSpecial ? "0 0 20px rgba(255,200,75,0.55)" : "none",
+                }}
               />
+              <p style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 10 }}>點圖片可以放大觀看</p>
+              </>
             ) : (
               <div style={selected.item.isSpecial ? styles.resultEmojiSpecial : styles.resultEmoji}>
                 {selected.item.emoji}
@@ -998,6 +1123,7 @@ function CollectionTab({ gachaSets, collection }) {
           </div>
         </div>
       )}
+      {viewerSrc && <ImageViewer src={viewerSrc} alt={selected ? selected.item.name : ""} onClose={() => setViewerSrc(null)} />}
     </div>
   );
 }
