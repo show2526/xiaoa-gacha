@@ -46,6 +46,16 @@ try {
 const SETS = "gachaSets";
 const USERS = "users";
 
+/* 記點項目清單（下拉選單用）：settings/tasks，所有人可讀、只有管理者能改 */
+export function subscribeTasks(onData, onError) {
+  return onSnapshot(
+    doc(db, "settings", "tasks"),
+    (snap) => onData(snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : null),
+    onError
+  );
+}
+export const saveTasks = (items) => setDoc(doc(db, "settings", "tasks"), { items, updatedMs: Date.now() });
+
 /* 即時訂閱所有扭蛋系列（後台改動，大家的畫面會自動更新） */
 export function subscribeSets(onData, onError) {
   return onSnapshot(

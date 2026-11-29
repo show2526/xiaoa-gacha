@@ -14,7 +14,7 @@ import {
   Image as ImageIcon,
   Pencil,
 } from "lucide-react";
-import { subscribeSets, saveSet, patchSet, removeSet, watchAuth, signInUser, signOutUser, subscribeProfile, createProfile, patchProfile, subscribeAllProfiles } from "./firebase.js";
+import { subscribeSets, saveSet, patchSet, removeSet, watchAuth, signInUser, signOutUser, subscribeProfile, createProfile, patchProfile, subscribeAllProfiles, subscribeTasks, saveTasks } from "./firebase.js";
 import { ADMIN_EMAIL, QUICK_TASKS } from "./config.js";
 
 /* ------------------------------------------------------------------ */
@@ -121,6 +121,7 @@ export default function App() {
   const [syncError, setSyncError] = useState(false);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [tasks, setTasks] = useState(QUICK_TASKS);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [profileError, setProfileError] = useState(false);
 
@@ -145,6 +146,16 @@ export default function App() {
       unsub();
     };
   }, []);
+
+  /* 記點項目清單放在雲端，後台改了大家都會更新；讀不到時用內建的預設清單 */
+  useEffect(
+    () =>
+      subscribeTasks(
+        (items) => setTasks(items || QUICK_TASKS),
+        () => setTasks(QUICK_TASKS)
+      ),
+    []
+  );
 
   useEffect(
     () =>
@@ -482,7 +493,7 @@ export default function App() {
           <p style={styles.syncBanner}>目前連不上雲端，扭蛋系列可能不是最新的。請確認網路後重新整理。</p>
         )}
         {tab === "record" && (
-          <RecordTab records={records} onAdd={addRecord} onDelete={deleteRecord} totalEarned={totalEarned} />
+          <RecordTab tasks={tasks} records={records} onAdd={addRecord} onDelete={deleteRecord} totalEarned={totalEarned} />
         )}
         {tab === "gacha" && (
           <GachaTab
@@ -525,6 +536,8 @@ export default function App() {
             signOutUser();
             setAdminOpen(false);
           }}
+          tasks={tasks}
+          onSaveTasks={(items) => saveTasks(items).catch(reportError)}
           onAddSet={addSet}
           onUpdateSet={updateSet}
           onToggleActive={toggleActive}
@@ -581,7 +594,7 @@ function AdminGate({ user, authReady, onClose, onSignIn, onSignOut }) {
 /*  Record Tab                                                         */
 /* ------------------------------------------------------------------ */
 
-function RecordTab({ records, onAdd, onDelete, totalEarned }) {
+function RecordTab({ tasks, records, onAdd, onDelete, totalEarned }) {
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(TODAY());
   const [confirmId, setConfirmId] = useState(null);
@@ -600,7 +613,7 @@ function RecordTab({ records, onAdd, onDelete, totalEarned }) {
     } catch {}
   };
 
-  const task = pickIdx === "" ? null : QUICK_TASKS[Number(pickIdx)];
+  const task = pickIdx === "" ? null : tasks[Number(pickIdx)] || null;
   const canSubmit = mode === "type" || !!task;
 
   const submit = () => {
@@ -631,7 +644,7 @@ function RecordTab({ records, onAdd, onDelete, totalEarned }) {
         {mode === "pick" ? (
           <select value={pickIdx} onChange={(e) => setPickIdx(e.target.value)} style={styles.selectInput}>
             <option value="">請選擇做了什麼事…</option>
-            {QUICK_TASKS.map((t, i) => (
+            {tasks.map((t, i) => (
               <option key={i} value={i}>
                 {t.name}
                 {t.points > 1 ? `（+${t.points}）` : ""}
@@ -995,7 +1008,7 @@ function CollectionTab({ gachaSets, collection }) {
 
 const blankItem = (weight) => ({ name: "", description: "", emoji: "🎁", image: null, weight });
 
-function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
+function AdminPanel({ tasks, onSaveTasks, onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
   const [editingId, setEditingId] = useState(null); // null = 新增模式
   const [name, setName] = useState("");
   const [setWeight, setSetWeight] = useState(DEFAULT_SET_WEIGHT);
@@ -1265,9 +1278,89 @@ function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, on
               </div>
             )}
           </section>
+
+          <TasksEditor tasks={tasks} onSave={onSaveTasks} />
         </div>
       </div>
     </div>
+  );
+}
+
+function TasksEditor({ tasks, onSave }) {
+  const [rows, setRows] = useState(() => tasks.map((t) => ({ ...t })));
+  const [dirty, setDirty] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const key = JSON.stringify(tasks);
+  useEffect(() => {
+    if (!dirty) setRows(tasks.map((t) => ({ ...t })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const edit = (i, field, v) => {
+    setRows((r) => r.map((x, idx) => (idx === i ? { ...x, [field]: v } : x)));
+    setDirty(true);
+    setSaved(false);
+  };
+  const clean = rows
+    .map((r) => ({ name: String(r.name || "").trim(), points: Math.max(1, Math.round(Number(r.points) || 1)) }))
+    .filter((r) => r.name);
+  const save = () => {
+    onSave(clean);
+    setRows(clean);
+    setDirty(false);
+    setSaved(true);
+  };
+
+  return (
+    <section style={styles.card}>
+      <p style={styles.cardLabel}>記點項目（下拉選單）</p>
+      <p style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 10 }}>
+        玩家在記錄頁選「選擇項目」時看到的清單，每項可以設定得到幾點。
+      </p>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {rows.map((r, i) => (
+          <div key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input value={r.name} onChange={(e) => edit(i, "name", e.target.value)} placeholder="事項名稱" style={{ ...styles.textInput, flex: 1, minWidth: 0 }} />
+            <input
+              type="number"
+              min="1"
+              value={r.points}
+              onChange={(e) => edit(i, "points", e.target.value)}
+              style={styles.weightInput}
+              aria-label="點數"
+            />
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>點</span>
+            <button
+              aria-label="刪除項目"
+              style={styles.recordDeleteBtn}
+              onClick={() => {
+                setRows((x) => x.filter((_, idx) => idx !== i));
+                setDirty(true);
+                setSaved(false);
+              }}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center" }}>
+        <button
+          style={styles.smallGhostBtn}
+          onClick={() => {
+            setRows((x) => [...x, { name: "", points: 1 }]);
+            setDirty(true);
+            setSaved(false);
+          }}
+        >
+          ＋ 新增項目
+        </button>
+        <button onClick={save} disabled={!dirty} style={{ ...styles.primaryBtn, flex: 1, opacity: dirty ? 1 : 0.5 }}>
+          儲存項目
+        </button>
+      </div>
+      {saved && <p style={{ fontSize: 11.5, color: "var(--teal-text)", marginTop: 6 }}>已儲存</p>}
+    </section>
   );
 }
 
