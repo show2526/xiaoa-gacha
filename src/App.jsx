@@ -774,7 +774,7 @@ function GachaTab({ available, activeSets, collection, onDraw, drawing }) {
       <img
         src={`${import.meta.env.BASE_URL}machine.png`}
         alt="扭蛋機"
-        style={{ height: Math.max(160, 225 - 18 * (activeSets.length - 1)), width: "auto", maxWidth: "100%", objectFit: "contain", display: "block" }}
+        style={{ height: 255, width: "auto", maxWidth: "100%", objectFit: "contain", display: "block" }}
       />
 
       <div style={{ width: "100%" }}>
