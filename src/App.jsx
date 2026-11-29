@@ -976,7 +976,7 @@ function ImageViewer({ src, alt, onClose }) {
   };
   const zoomBy = (f) => setView((v) => clampView({ ...v, s: v.s * f }));
 
-  const ctrlBtn = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,0.9)", color: "#402A4D", fontSize: 22, fontWeight: 700, cursor: "pointer" };
+  const ctrlBtn = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,0.9)", color: "#424874", fontSize: 22, fontWeight: 700, cursor: "pointer" };
 
   return (
     <div
@@ -1498,7 +1498,7 @@ function LoginScreen({ onSignIn }) {
     <div style={styles.appShell}>
       <FontStyle />
       <div style={{ ...styles.center, height: "100%", padding: 30, textAlign: "center", gap: 14 }}>
-        <div style={{ ...styles.mascot, width: 64, height: 64 }}>
+        <div style={{ ...styles.mascot, zoom: 2 }}>
           <div style={styles.mascotTop} />
           <div style={styles.mascotBottom} />
         </div>
@@ -1625,19 +1625,19 @@ function FontStyle() {
 /* ------------------------------------------------------------------ */
 
 const vars = {
-  "--bg": "#FFF0F6",
+  "--bg": "#F4EEFF",
   "--surface": "#FFFFFF",
-  "--surface-2": "#FFE6F0",
-  "--text": "#402A4D",
-  "--text-muted": "#9A7FA8",
-  "--pink": "#FF6FB5",
-  "--pink-text": "#D63384",
+  "--surface-2": "#DCD6F7",
+  "--text": "#424874",
+  "--text-muted": "#6E72A0",
+  "--pink": "#A6B1E1",
+  "--pink-text": "#7E57C2",
   "--teal": "#4FD9B0",
   "--teal-text": "#0E8F72",
   "--gold": "#FFD166",
   "--gold-text": "#B8860B",
   "--limited": "#9A3FE0",
-  "--border": "rgba(64,42,77,0.14)",
+  "--border": "rgba(66,72,116,0.16)",
 };
 
 const styles = {
