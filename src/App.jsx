@@ -757,13 +757,13 @@ function GachaTab({ available, activeSets, collection, onDraw, drawing }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 2 }}>
-      <div style={{ textAlign: "center", marginBottom: -6 }}>
-        <p style={{ ...styles.sectionTitle, fontSize: 14, lineHeight: 1.3 }}>目前上架系列</p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 2 }}>
+      <div style={{ textAlign: "center", marginBottom: -8, marginTop: -4 }}>
+        <p style={{ ...styles.sectionTitle, fontSize: 13.5, lineHeight: 1.2, margin: 0 }}>目前上架系列</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 0 }}>
           {activeSets.map((set) => {
             const found = collection.some((c) => c.setId === set.id);
             return (
-              <p key={set.id} style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 13.5, lineHeight: 1.45 }}>
+              <p key={set.id} style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 13, lineHeight: 1.3, margin: 0 }}>
                 {found ? set.name : "？？？系列"}
               </p>
             );
