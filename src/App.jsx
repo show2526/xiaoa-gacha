@@ -26,6 +26,14 @@ const TODAY = () => new Date().toISOString().slice(0, 10);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const DEFAULT_WEIGHT_NORMAL = 18;
 const DEFAULT_WEIGHT_SPECIAL = 10;
+// 系列的顯示順序：有設定 order 的照 order 排，沒設定的排後面（新到舊）
+const sortSets = (sets) =>
+  sets.slice().sort((a, b) => {
+    const ao = typeof a.order === "number" ? a.order : Infinity;
+    const bo = typeof b.order === "number" ? b.order : Infinity;
+    if (ao !== bo) return ao < bo ? -1 : 1;
+    return (b.createdMs || 0) - (a.createdMs || 0);
+  });
 const RECORD_LIMIT = 30; // 記錄頁最多顯示最近幾筆
 const DEFAULT_SET_WEIGHT = 10; // 系列本身被抽到的比重（舊系列沒設定時也用這個）
 const setWeightOf = (s) => (typeof s.setWeight === "number" && s.setWeight > 0 ? s.setWeight : DEFAULT_SET_WEIGHT);
@@ -132,7 +140,7 @@ export default function App() {
     const timer = setTimeout(() => setSetsLoaded(true), 5000); // 連不上雲端時，不要一直卡在載入畫面
     const unsub = subscribeSets(
       (sets) => {
-        setGachaSets(sets);
+        setGachaSets(sortSets(sets));
         setSyncError(false);
         setSetsLoaded(true);
       },
@@ -342,6 +350,9 @@ export default function App() {
       createdAt: TODAY(),
       createdMs: Date.now(),
       active: true,
+      ...(gachaSets.some((x) => typeof x.order === "number")
+        ? { order: Math.max(...gachaSets.map((x) => (typeof x.order === "number" ? x.order : -1))) + 1 }
+        : {}),
       setWeight: Number(setWeight) > 0 ? Number(setWeight) : DEFAULT_SET_WEIGHT,
       items: [
         ...normalItems.map((it) => ({
@@ -367,7 +378,7 @@ export default function App() {
     if (tooBig(newSet)) return false;
     saveSet(newSet).catch(reportError);
     return true;
-  }, []);
+  }, [gachaSets]);
 
   const updateSet = useCallback(
     (setId, name, normalItems, specialItem, setWeight) => {
@@ -408,6 +419,20 @@ export default function App() {
       const s0 = gachaSets.find((x) => x.id === id);
       if (!s0) return;
       patchSet(id, { active: !s0.active }).catch(reportError);
+    },
+    [gachaSets]
+  );
+
+  const moveSet = useCallback(
+    (id, dir) => {
+      const list = gachaSets.slice();
+      const i = list.findIndex((x) => x.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      list.forEach((x, idx) => {
+        if (x.order !== idx) patchSet(x.id, { order: idx }).catch(reportError);
+      });
     },
     [gachaSets]
   );
@@ -538,6 +563,7 @@ export default function App() {
           }}
           tasks={tasks}
           onSaveTasks={(items) => saveTasks(items).catch(reportError)}
+          onMoveSet={moveSet}
           onAddSet={addSet}
           onUpdateSet={updateSet}
           onToggleActive={toggleActive}
@@ -1132,7 +1158,7 @@ function CollectionTab({ gachaSets, collection }) {
 
 const blankItem = (weight) => ({ name: "", description: "", emoji: "🎁", image: null, weight });
 
-function AdminPanel({ tasks, onSaveTasks, onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
+function AdminPanel({ onMoveSet, tasks, onSaveTasks, onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
   const [editingId, setEditingId] = useState(null); // null = 新增模式
   const [name, setName] = useState("");
   const [setWeight, setSetWeight] = useState(DEFAULT_SET_WEIGHT);
@@ -1402,6 +1428,29 @@ function AdminPanel({ tasks, onSaveTasks, onOpenPlayers, gachaSets, onClose, onS
               </div>
             )}
           </section>
+
+          {gachaSets.length > 1 && (
+            <section style={styles.card}>
+              <p style={styles.cardLabel}>收藏頁的系列順序</p>
+              <p style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 10 }}>
+                用箭頭調整，越上面的系列在玩家的收藏頁越前面。
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {gachaSets.map((s, i) => (
+                  <div key={s.id} style={styles.setRow}>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)", width: 18 }}>{i + 1}</span>
+                    <p style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</p>
+                    <button aria-label="往上移" disabled={i === 0} style={{ ...styles.recordDeleteBtn, opacity: i === 0 ? 0.35 : 1 }} onClick={() => onMoveSet(s.id, -1)}>
+                      ▲
+                    </button>
+                    <button aria-label="往下移" disabled={i === gachaSets.length - 1} style={{ ...styles.recordDeleteBtn, opacity: i === gachaSets.length - 1 ? 0.35 : 1 }} onClick={() => onMoveSet(s.id, 1)}>
+                      ▼
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <TasksEditor tasks={tasks} onSave={onSaveTasks} />
         </div>
