@@ -447,7 +447,7 @@ export default function App() {
             <p style={styles.subtitle}>每天好棒，集點集點！</p>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
           <div style={styles.pointPill}>
             <span style={styles.pointPillNum}>{available}</span>
             <span style={styles.pointPillLabel}>好棒點</span>
@@ -595,7 +595,7 @@ function RecordTab({ records, onAdd, onDelete, totalEarned }) {
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={styles.dateInput} />
           </div>
           <button onClick={submit} style={styles.primaryBtn}>
-            <Plus size={16} /> 集一點好棒點
+            好棒點 +1
           </button>
         </div>
       </section>
@@ -1382,7 +1382,7 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: "14px 16px 12px",
+    padding: "14px 12px 12px",gap: 6,
     borderBottom: "1px solid var(--border)",
     flexShrink: 0,
   },
@@ -1390,8 +1390,8 @@ const styles = {
   mascotTop: { position: "absolute", top: 0, width: 30, height: 16, background: "var(--pink)", borderRadius: "15px 15px 0 0" },
   mascotBottom: { position: "absolute", bottom: 0, width: 30, height: 16, background: "var(--teal)", borderRadius: "0 0 15px 15px" },
   title: { whiteSpace: "nowrap", fontFamily: "'Noto Sans TC', sans-serif", fontWeight: 900, fontSize: 16.5, lineHeight: 1.1, margin: 0 },
-  subtitle: { whiteSpace: "nowrap", color: "var(--text-muted)", fontSize: 11, margin: "2px 0 0" },
-  pointPill: { flexShrink: 0, whiteSpace: "nowrap", display: "flex", alignItems: "baseline", gap: 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 999, padding: "5px 10px" },
+  subtitle: { whiteSpace: "nowrap", color: "var(--text-muted)", fontSize: 10.5, margin: "2px 0 0" },
+  pointPill: { flexShrink: 0, whiteSpace: "nowrap", display: "flex", alignItems: "baseline", gap: 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 999, padding: "5px 9px" },
   pointPillNum: { fontFamily: "'Baloo 2', sans-serif", fontWeight: 800, color: "var(--gold-text)", fontSize: 15 },
   pointPillLabel: { fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" },
   iconBtn: { width: 32, height: 32, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
