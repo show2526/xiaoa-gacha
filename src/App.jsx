@@ -15,7 +15,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { subscribeSets, saveSet, patchSet, removeSet, watchAuth, signInUser, signOutUser, subscribeProfile, createProfile, patchProfile, subscribeAllProfiles } from "./firebase.js";
-import { ADMIN_EMAIL } from "./config.js";
+import { ADMIN_EMAIL, QUICK_TASKS } from "./config.js";
 
 /* ------------------------------------------------------------------ */
 /*  常數                                                               */
@@ -26,6 +26,7 @@ const TODAY = () => new Date().toISOString().slice(0, 10);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const DEFAULT_WEIGHT_NORMAL = 18;
 const DEFAULT_WEIGHT_SPECIAL = 10;
+const RECORD_LIMIT = 30; // 記錄頁最多顯示最近幾筆
 const DEFAULT_SET_WEIGHT = 10; // 系列本身被抽到的比重（舊系列沒設定時也用這個）
 const setWeightOf = (s) => (typeof s.setWeight === "number" && s.setWeight > 0 ? s.setWeight : DEFAULT_SET_WEIGHT);
 
@@ -584,32 +585,75 @@ function RecordTab({ records, onAdd, onDelete, totalEarned }) {
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(TODAY());
   const [confirmId, setConfirmId] = useState(null);
+  const [mode, setModeState] = useState(() => {
+    try {
+      return localStorage.getItem("xahb-record-mode") === "type" ? "type" : "pick";
+    } catch {
+      return "pick";
+    }
+  });
+  const [pickIdx, setPickIdx] = useState("");
+  const setMode = (m) => {
+    setModeState(m);
+    try {
+      localStorage.setItem("xahb-record-mode", m);
+    } catch {}
+  };
+
+  const task = pickIdx === "" ? null : QUICK_TASKS[Number(pickIdx)];
+  const canSubmit = mode === "type" || !!task;
 
   const submit = () => {
-    const trimmed = reason.trim() || "完成任務";
-    onAdd(trimmed, date, 1);
-    setReason("");
+    if (!canSubmit) return;
+    if (mode === "pick") {
+      onAdd(task.name, date, task.points || 1);
+      setPickIdx("");
+    } else {
+      onAdd(reason.trim() || "完成任務", date, 1);
+      setReason("");
+    }
     setDate(TODAY());
   };
+  const shown = records.slice(0, RECORD_LIMIT);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <section style={styles.card}>
         <p style={styles.cardLabel}>今天完成了什麼？</p>
-        <input
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
-          placeholder="例如：喝滿 2000cc 的水"
-          style={styles.textInput}
-        />
+        <div style={styles.modeRow}>
+          <button style={{ ...styles.modeBtn, ...(mode === "pick" ? styles.modeBtnActive : {}) }} onClick={() => setMode("pick")}>
+            選擇項目
+          </button>
+          <button style={{ ...styles.modeBtn, ...(mode === "type" ? styles.modeBtnActive : {}) }} onClick={() => setMode("type")}>
+            自己輸入
+          </button>
+        </div>
+        {mode === "pick" ? (
+          <select value={pickIdx} onChange={(e) => setPickIdx(e.target.value)} style={styles.selectInput}>
+            <option value="">請選擇做了什麼事…</option>
+            {QUICK_TASKS.map((t, i) => (
+              <option key={i} value={i}>
+                {t.name}
+                {t.points > 1 ? `（+${t.points}）` : ""}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submit()}
+            placeholder="例如：喝滿 2000cc 的水"
+            style={styles.textInput}
+          />
+        )}
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <div style={styles.dateWrap}>
             <CalendarDays size={15} color="var(--text-muted)" />
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={styles.dateInput} />
           </div>
-          <button onClick={submit} style={styles.primaryBtn}>
-            好棒點 +1
+          <button onClick={submit} disabled={!canSubmit} style={{ ...styles.primaryBtn, ...(canSubmit ? {} : { opacity: 0.5 }) }}>
+            好棒點 +{mode === "pick" && task ? task.points || 1 : 1}
           </button>
         </div>
       </section>
@@ -617,13 +661,13 @@ function RecordTab({ records, onAdd, onDelete, totalEarned }) {
       <section>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
           <p style={styles.sectionTitle}>集點紀錄</p>
-          <p style={{ color: "var(--text-muted)", fontSize: 12.5 }}>累計 {totalEarned} 點</p>
+          <p style={{ color: "var(--text-muted)", fontSize: 12.5 }}>累計 {totalEarned} 點 · 顯示最近 {RECORD_LIMIT} 筆</p>
         </div>
         {records.length === 0 ? (
           <EmptyState text="還沒有紀錄，完成第一件事就集一點吧" />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {records.map((r) => (
+            {shown.map((r) => (
               <div key={r.id} style={styles.recordRow}>
                 <div style={styles.recordDateBadge}>{formatDate(r.date)}</div>
                 <p style={styles.recordReason}>{r.reason}</p>
@@ -1429,6 +1473,10 @@ const styles = {
   cardLabel: { fontSize: 13.5, fontWeight: 700, marginBottom: 10 },
   miniLabel: { fontSize: 12, color: "var(--text-muted)", fontWeight: 600 },
   textInput: { width: "100%", background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 12, padding: "10px 12px", color: "var(--text)", fontSize: 14, fontFamily: "inherit", outline: "none" },
+  modeRow: { display: "flex", gap: 6, marginBottom: 10 },
+  modeBtn: { flex: 1, background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", borderRadius: 999, padding: "7px 0", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" },
+  modeBtnActive: { background: "var(--pink)", color: "var(--text)", borderColor: "var(--pink)" },
+  selectInput: { width: "100%", background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 12, padding: "10px 12px", color: "var(--text)", fontSize: 14, fontFamily: "inherit", outline: "none" },
   dateWrap: { display: "flex", alignItems: "center", gap: 6, background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 12, padding: "0 10px" },
   dateInput: { background: "transparent", border: "none", color: "var(--text)", fontSize: 13, padding: "9px 0", fontFamily: "inherit", outline: "none", colorScheme: "light" },
   primaryBtn: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "var(--pink)", color: "var(--text)", fontWeight: 700, fontSize: 13.5, border: "none", borderRadius: 12, padding: "10px 14px", cursor: "pointer" },
