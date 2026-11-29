@@ -980,7 +980,7 @@ function ImageViewer({ src, alt, onClose }) {
 
   return (
     <div
-      style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(20,12,28,0.94)", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "none", overflow: "hidden" }}
+      style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, height: "100%", zIndex: 1000, background: "rgba(20,12,28,0.94)", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "none", overflow: "hidden" }}
       onClick={(e) => e.target === e.currentTarget && view.s === 1 && onClose()}
       onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)}
     >
@@ -994,8 +994,8 @@ function ImageViewer({ src, alt, onClose }) {
         onPointerUp={up}
         onPointerCancel={up}
         style={{
-          maxWidth: "100vw",
-          maxHeight: "100vh",
+          maxWidth: "100%",
+          maxHeight: "calc(100% - 150px)",
           objectFit: "contain",
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
           transition: gest.pts.size ? "none" : "transform 0.18s ease",
@@ -1101,7 +1101,7 @@ function CollectionTab({ gachaSets, collection }) {
                   width: "100%",
                   maxWidth: 300,
                   height: "auto",
-                  maxHeight: "46vh",
+                  maxHeight: "34vh",
                   objectFit: "contain",
                   borderRadius: 20,
                   marginBottom: 6,
@@ -1723,8 +1723,8 @@ const styles = {
   resultImageSpecial: { width: 150, height: 150, objectFit: "cover", borderRadius: 20, animation: "popIn 0.45s ease", marginBottom: 10, border: "2px solid var(--gold)", boxShadow: "0 0 20px rgba(255,200,75,0.55)" },
   resultName: { fontWeight: 800, fontSize: 19, marginBottom: 6, textAlign: "center" },
   resultDesc: { color: "var(--text-muted)", fontSize: 13, textAlign: "center", lineHeight: 1.6, marginBottom: 20, maxWidth: 300 },
-  detailCard: { width: "100%", maxWidth: 420, background: "var(--surface)", borderRadius: "24px 24px 0 0", padding: "34px 24px 34px", display: "flex", flexDirection: "column", alignItems: "center", border: "1px solid var(--border)", borderBottom: "none", position: "relative" },
-  detailClose: { position: "absolute", top: 14, right: 14, width: 30, height: 30, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
+  detailCard: { maxHeight: "92%", overflowY: "auto", boxSizing: "border-box", width: "100%", maxWidth: 420, background: "var(--surface)", borderRadius: "24px 24px 0 0", padding: "34px 24px 34px", display: "flex", flexDirection: "column", alignItems: "center", border: "1px solid var(--border)", borderBottom: "none", position: "relative" },
+  detailClose: { position: "sticky", alignSelf: "flex-end", top: 0, marginBottom: -30, zIndex: 2, flexShrink: 0, width: 30, height: 30, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
   detailCount: { background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--gold-text)", fontWeight: 700, fontSize: 12.5, borderRadius: 999, padding: "5px 14px" },
   syncBanner: { background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 12px", fontSize: 12, lineHeight: 1.6, marginBottom: 12 },
   adminSheet: { width: "100%", maxWidth: 420, height: "88%", background: "var(--bg)", borderRadius: "22px 22px 0 0", display: "flex", flexDirection: "column", border: "1px solid var(--border)", borderBottom: "none" },
