@@ -687,17 +687,14 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
         <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: 13, marginTop: 8 }}>
           {available >= POINTS_PER_DRAW
             ? `可以抽 ${readyDraws} 次！`
-            : `再集 ${POINTS_PER_DRAW - available} 點好棒點就能抽一次`}
+            : `有${POINTS_PER_DRAW}點好棒點就能轉1次扭蛋喔！`}
         </p>
       </div>
 
       <button onClick={() => onDraw(selected)} disabled={!canDraw || drawing} style={styles.drawBtn}>
-        <Sparkles size={18} /> 轉一次扭蛋（-{POINTS_PER_DRAW} 好棒點）
+        <Sparkles size={18} /> 轉扭蛋
       </button>
 
-      <p style={{ color: "var(--text-muted)", fontSize: 12, textAlign: "center", lineHeight: 1.6 }}>
-        每組 6 顆扭蛋：5 顆固定內容，1 顆是限定隱藏款，出現比例由後台設定
-      </p>
     </div>
   );
 }
