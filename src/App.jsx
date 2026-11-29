@@ -26,6 +26,8 @@ const TODAY = () => new Date().toISOString().slice(0, 10);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const DEFAULT_WEIGHT_NORMAL = 18;
 const DEFAULT_WEIGHT_SPECIAL = 10;
+const DEFAULT_SET_WEIGHT = 10; // 系列本身被抽到的比重（舊系列沒設定時也用這個）
+const setWeightOf = (s) => (typeof s.setWeight === "number" && s.setWeight > 0 ? s.setWeight : DEFAULT_SET_WEIGHT);
 
 const STORAGE_KEYS = {
   records: "xahb-records",
@@ -251,8 +253,17 @@ export default function App() {
   const performDraw = useCallback(
     (sets) => {
       if (!sets || sets.length === 0) return;
-      // 所有上架中的系列機率均等，抽到哪個系列後，再依該系列內的比例抽出一顆
-      const set = sets[Math.floor(Math.random() * sets.length)];
+      // 先依「系列比重」決定抽到哪個系列，再依該系列內的比例抽出一顆
+      const setW = sets.map(setWeightOf);
+      let sr = Math.random() * setW.reduce((a, b) => a + b, 0);
+      let set = sets[sets.length - 1];
+      for (let k = 0; k < sets.length; k++) {
+        if (sr < setW[k]) {
+          set = sets[k];
+          break;
+        }
+        sr -= setW[k];
+      }
       const available2 = totalEarned - drawCount * POINTS_PER_DRAW;
       if (available2 < POINTS_PER_DRAW || reveal) return;
       const items = set.items;
@@ -312,13 +323,14 @@ export default function App() {
     return false;
   };
 
-  const addSet = useCallback((name, normalItems, specialItem) => {
+  const addSet = useCallback((name, normalItems, specialItem, setWeight) => {
     const newSet = {
       id: uid(),
       name,
       createdAt: TODAY(),
       createdMs: Date.now(),
       active: true,
+      setWeight: Number(setWeight) > 0 ? Number(setWeight) : DEFAULT_SET_WEIGHT,
       items: [
         ...normalItems.map((it) => ({
           id: uid(),
@@ -346,7 +358,7 @@ export default function App() {
   }, []);
 
   const updateSet = useCallback(
-    (setId, name, normalItems, specialItem) => {
+    (setId, name, normalItems, specialItem, setWeight) => {
       const s0 = gachaSets.find((x) => x.id === setId);
       if (!s0) return false;
       const oldNormals = s0.items.filter((it) => !it.isSpecial);
@@ -371,7 +383,7 @@ export default function App() {
           isSpecial: true,
         },
       ];
-      const next = { ...s0, name, items };
+      const next = { ...s0, name, items, setWeight: Number(setWeight) > 0 ? Number(setWeight) : DEFAULT_SET_WEIGHT };
       if (tooBig(next)) return false;
       saveSet(next).catch(reportError);
       return true;
@@ -940,6 +952,7 @@ const blankItem = (weight) => ({ name: "", description: "", emoji: "🎁", image
 function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, onUpdateSet, onToggleActive, onDeleteSet }) {
   const [editingId, setEditingId] = useState(null); // null = 新增模式
   const [name, setName] = useState("");
+  const [setWeight, setSetWeight] = useState(DEFAULT_SET_WEIGHT);
   const [normals, setNormals] = useState([
     blankItem(DEFAULT_WEIGHT_NORMAL),
     blankItem(DEFAULT_WEIGHT_NORMAL),
@@ -953,6 +966,7 @@ function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, on
   const resetForm = () => {
     setEditingId(null);
     setName("");
+    setSetWeight(DEFAULT_SET_WEIGHT);
     setNormals([
       blankItem(DEFAULT_WEIGHT_NORMAL),
       blankItem(DEFAULT_WEIGHT_NORMAL),
@@ -966,6 +980,7 @@ function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, on
   const startEdit = (set) => {
     setEditingId(set.id);
     setName(set.name);
+    setSetWeight(setWeightOf(set));
     setNormals(
       set.items
         .filter((it) => !it.isSpecial)
@@ -983,14 +998,22 @@ function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, on
   const totalWeight = normals.reduce((s, n) => s + (Number(n.weight) || 0), 0) + (Number(special.weight) || 0);
   const pctOf = (w) => (totalWeight > 0 ? ((Number(w) || 0) / totalWeight) * 100 : 0);
 
+  // 這個系列在「所有上架中系列」裡被抽到的機率（新系列上架後就算進去；編輯中的系列用表單裡的新數字）
+  const activeOthers = gachaSets.filter((x) => x.active && x.id !== editingId);
+  const editedIsActive = !editingId || !!gachaSets.find((x) => x.id === editingId)?.active;
+  const myW = Number(setWeight) > 0 ? Number(setWeight) : 0;
+  const poolTotal = activeOthers.reduce((a, x) => a + setWeightOf(x), 0) + (editedIsActive ? myW : 0);
+  const mySetPct = editedIsActive && poolTotal > 0 ? (myW / poolTotal) * 100 : 0;
+  const activeTotal = gachaSets.filter((x) => x.active).reduce((a, x) => a + setWeightOf(x), 0);
+
   const valid =
     name.trim() && special.name.trim() && special.emoji.trim() && normals.every((n) => n.name.trim() && n.emoji.trim());
 
   const submit = () => {
     if (!valid) return;
     const ok = editingId
-      ? onUpdateSet(editingId, name.trim(), normals, special)
-      : onAddSet(name.trim(), normals, special);
+      ? onUpdateSet(editingId, name.trim(), normals, special, setWeight)
+      : onAddSet(name.trim(), normals, special, setWeight);
     if (ok !== false) resetForm();
   };
 
@@ -1106,6 +1129,23 @@ function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, on
             </div>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="系列名稱，例如：夏日海洋扭蛋" style={styles.textInput} />
 
+            <div style={{ ...styles.weightRow, marginTop: 12 }}>
+              <span style={{ ...styles.miniLabel, flex: 1 }}>這個系列被抽到的比重</span>
+              <input
+                type="number"
+                min="1"
+                value={setWeight}
+                onChange={(e) => setSetWeight(e.target.value)}
+                style={styles.weightInput}
+              />
+              <span style={{ fontSize: 11.5, color: "var(--teal-text)", fontWeight: 700, minWidth: 48 }}>
+                {editedIsActive ? `≈ ${mySetPct.toFixed(1)}%` : "未上架"}
+              </span>
+            </div>
+            <p style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
+              數字越大越容易被抽到，會跟其他上架中的系列一起換算成機率（預設 {DEFAULT_SET_WEIGHT}）
+            </p>
+
             <p style={{ ...styles.miniLabel, marginTop: 14, marginBottom: 8 }}>固定內容（5 顆）</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {normals.map((n, i) => (
@@ -1135,7 +1175,7 @@ function AdminPanel({ onOpenPlayers, gachaSets, onClose, onSignOut, onAddSet, on
                   <div key={s.id} style={styles.setRow}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ fontWeight: 600, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</p>
-                      <p style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{formatDate(s.createdAt)} 上架 · 6 顆</p>
+                      <p style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{formatDate(s.createdAt)} 上架 · 6 顆 · 比重 {setWeightOf(s)}{s.active && activeTotal > 0 ? `（≈ ${((setWeightOf(s) / activeTotal) * 100).toFixed(1)}%）` : ""}</p>
                     </div>
                     <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
                       {s.active ? (
