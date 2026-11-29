@@ -670,16 +670,16 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
     return <EmptyState text="後台目前還沒有上架扭蛋系列，等等看吧" />;
   }
 
-  const allItems = activeSets.flatMap((s) => s.items);
-
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 2 }}>
       <p style={styles.sectionTitle}>{activeSets.length > 1 ? "目前上架的系列" : "目前系列"}</p>
       <p style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 18, marginTop: -10 }}>{activeSets.map((s) => s.name).join("、")}</p>
 
-      <div style={{ zoom: 0.72, marginTop: -4, marginBottom: -4 }}>
-        <MachineGraphic items={allItems} />
-      </div>
+      <img
+        src={`${import.meta.env.BASE_URL}machine.png`}
+        alt="扭蛋機"
+        style={{ height: 255, width: "auto", maxWidth: "100%", objectFit: "contain", display: "block" }}
+      />
 
       <div style={{ width: "100%" }}>
         <div style={styles.progressTrack}>
