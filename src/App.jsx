@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   NotebookPen,
   Gift,
@@ -1108,8 +1109,8 @@ function CollectionTab({ gachaSets, collection }) {
         );
       })}
 
-      {selected && (
-        <div style={{ ...styles.modalOverlay, alignItems: "stretch" }} onClick={() => setSelected(null)}>
+      {selected && createPortal(
+        <div style={{ ...vars, color: "var(--text)", fontFamily: "'Noto Sans TC', sans-serif", position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 900, background: "var(--surface)", display: "flex", justifyContent: "center" }} onClick={() => setSelected(null)}>
           <div style={styles.detailCard} onClick={(e) => e.stopPropagation()}>
             <button aria-label="關閉" style={styles.detailClose} onClick={() => setSelected(null)}>
               <X size={16} color="var(--text-muted)" />
@@ -1145,9 +1146,10 @@ function CollectionTab({ gachaSets, collection }) {
             <p style={styles.resultDesc}>{selected.item.description || "這顆扭蛋還沒有寫敘述。"}</p>
             <span style={styles.detailCount}>擁有 x{selected.count}</span>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-      {viewerSrc && <ImageViewer src={viewerSrc} alt={selected ? selected.item.name : ""} onClose={() => setViewerSrc(null)} />}
+      {viewerSrc && createPortal(<ImageViewer src={viewerSrc} alt={selected ? selected.item.name : ""} onClose={() => setViewerSrc(null)} />, document.body)}
     </div>
   );
 }
@@ -1770,8 +1772,8 @@ const styles = {
   resultImageSpecial: { width: 150, height: 150, objectFit: "cover", borderRadius: 20, animation: "popIn 0.45s ease", marginBottom: 10, border: "2px solid var(--gold)", boxShadow: "0 0 20px rgba(255,200,75,0.55)" },
   resultName: { fontWeight: 800, fontSize: 19, marginBottom: 6, textAlign: "center" },
   resultDesc: { color: "var(--text-muted)", fontSize: 13, textAlign: "center", lineHeight: 1.6, marginBottom: 20, maxWidth: 300 },
-  detailCard: { height: "100%", overflowY: "auto", boxSizing: "border-box", width: "100%", maxWidth: 420, background: "var(--surface)", borderRadius: 0, padding: "calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 28px)", display: "flex", flexDirection: "column", alignItems: "center", position: "relative" },
-  detailClose: { position: "sticky", alignSelf: "flex-end", top: 0, marginBottom: -34, zIndex: 2, flexShrink: 0, width: 36, height: 36, borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
+  detailCard: { height: "100%", overflowY: "auto", boxSizing: "border-box", width: "100%", maxWidth: 420, background: "var(--surface)", borderRadius: 0, padding: "calc(env(safe-area-inset-top) + 60px) 22px calc(env(safe-area-inset-bottom) + 28px)", display: "flex", flexDirection: "column", alignItems: "center", position: "relative" },
+  detailClose: { position: "sticky", alignSelf: "flex-end", top: "calc(env(safe-area-inset-top) + 16px)", marginBottom: -34, zIndex: 2, flexShrink: 0, width: 36, height: 36, borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
   detailCount: { background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--gold-text)", fontWeight: 700, fontSize: 12.5, borderRadius: 999, padding: "5px 14px" },
   syncBanner: { background: "var(--surface-2)", color: "var(--text-muted)", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 12px", fontSize: 12, lineHeight: 1.6, marginBottom: 12 },
   adminSheet: { width: "100%", maxWidth: 420, height: "88%", background: "var(--bg)", borderRadius: "22px 22px 0 0", display: "flex", flexDirection: "column", border: "1px solid var(--border)", borderBottom: "none" },
