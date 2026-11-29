@@ -1742,11 +1742,11 @@ const styles = {
   setRow: { display: "flex", alignItems: "center", gap: 8, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "10px 12px", flexWrap: "wrap" },
   activeTag: { background: "var(--teal)", color: "var(--text)", fontWeight: 700, fontSize: 10.5, borderRadius: 999, padding: "4px 9px", whiteSpace: "nowrap" },
   grid6: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 },
-  slot: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 4px", textAlign: "center", minHeight: 82, fontFamily: "inherit" },
+  slot: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 4px 10px", textAlign: "center", minHeight: 96, fontFamily: "inherit" },
   slotSpecial: { border: "1px solid rgba(255,200,75,0.5)", background: "rgba(255,200,75,0.07)" },
   slotLocked: { opacity: 0.55 },
   slotImage: { width: 34, height: 34, objectFit: "cover", borderRadius: 8 },
   slotRibbon: { position: "absolute", top: 6, right: 6, background: "var(--gold)", color: "var(--text)", fontSize: 9, fontWeight: 800, borderRadius: 6, padding: "1px 5px" },
   slotName: { fontSize: 10.5, color: "var(--text-muted)", lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" },
-  slotCount: { position: "absolute", bottom: 6, right: 8, fontSize: 10.5, fontWeight: 800, color: "var(--gold-text)" },
+  slotCount: { fontSize: 11, fontWeight: 800, color: "var(--gold-text)", lineHeight: 1 },
 };
