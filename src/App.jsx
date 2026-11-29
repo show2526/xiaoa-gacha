@@ -758,7 +758,7 @@ function GachaTab({ available, activeSets, collection, onDraw, drawing }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 2 }}>
       <div style={{ textAlign: "center", marginBottom: -8, marginTop: -4 }}>
-        <p style={{ ...styles.sectionTitle, fontSize: 13.5, lineHeight: 1.2, margin: 0 }}>目前上架系列</p>
+        <p style={{ ...styles.sectionTitle, fontSize: 18, fontWeight: 800, lineHeight: 1.25, margin: "0 0 4px" }}>目前上架系列</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 0 }}>
           {activeSets.map((set) => {
             const found = collection.some((c) => c.setId === set.id);
