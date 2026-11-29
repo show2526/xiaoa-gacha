@@ -976,7 +976,7 @@ function ImageViewer({ src, alt, onClose }) {
   };
   const zoomBy = (f) => setView((v) => clampView({ ...v, s: v.s * f }));
 
-  const ctrlBtn = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,0.9)", color: "#424874", fontSize: 22, fontWeight: 700, cursor: "pointer" };
+  const ctrlBtn = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,0.9)", color: "#3B2A7A", fontSize: 22, fontWeight: 700, cursor: "pointer" };
 
   return (
     <div
@@ -1270,7 +1270,7 @@ function AdminPanel({ tasks, onSaveTasks, onOpenPlayers, gachaSets, onClose, onS
           onChange={(e) => (isSpecialItem ? setSpecial((s) => ({ ...s, weight: e.target.value })) : updateNormal(i, "weight", e.target.value))}
           style={styles.weightInput}
         />
-        <span style={{ fontSize: 11.5, color: isSpecialItem ? "var(--gold-text)" : "var(--teal-text)", fontWeight: 700 }}>
+        <span style={{ fontSize: 11.5, color: isSpecialItem ? "var(--gold-text)" : "var(--pink-text)", fontWeight: 700 }}>
           ≈ {pctOf(data.weight).toFixed(1)}%
         </span>
       </div>
@@ -1322,7 +1322,7 @@ function AdminPanel({ tasks, onSaveTasks, onOpenPlayers, gachaSets, onClose, onS
                 onChange={(e) => setSetWeight(e.target.value)}
                 style={styles.weightInput}
               />
-              <span style={{ fontSize: 11.5, color: "var(--teal-text)", fontWeight: 700, minWidth: 48 }}>
+              <span style={{ fontSize: 11.5, color: "var(--pink-text)", fontWeight: 700, minWidth: 48 }}>
                 {editedIsActive ? `≈ ${mySetPct.toFixed(1)}%` : "未上架"}
               </span>
             </div>
@@ -1627,17 +1627,17 @@ function FontStyle() {
 const vars = {
   "--bg": "#F4EEFF",
   "--surface": "#FFFFFF",
-  "--surface-2": "#DCD6F7",
-  "--text": "#424874",
-  "--text-muted": "#6E72A0",
-  "--pink": "#A6B1E1",
-  "--pink-text": "#7E57C2",
+  "--surface-2": "#E8E0FA",
+  "--text": "#3B2A7A",
+  "--text-muted": "#74689F",
+  "--pink": "#FFD84D",
+  "--pink-text": "#6D4AE0",
   "--teal": "#4FD9B0",
   "--teal-text": "#0E8F72",
   "--gold": "#FFD166",
   "--gold-text": "#B8860B",
   "--limited": "#9A3FE0",
-  "--border": "rgba(66,72,116,0.16)",
+  "--border": "#DDD3F4",
 };
 
 const styles = {
@@ -1700,7 +1700,7 @@ const styles = {
   primaryBtn: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "var(--pink)", color: "var(--text)", fontWeight: 700, fontSize: 13.5, border: "none", borderRadius: 12, padding: "10px 14px", cursor: "pointer" },
   sectionTitle: { fontWeight: 700, fontSize: 14.5 },
   recordRow: { display: "flex", alignItems: "center", gap: 10, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "10px 12px" },
-  recordDateBadge: { fontFamily: "'Baloo 2', sans-serif", fontSize: 12.5, color: "var(--teal-text)", background: "var(--surface-2)", borderRadius: 8, padding: "4px 7px", flexShrink: 0 },
+  recordDateBadge: { fontFamily: "'Baloo 2', sans-serif", fontSize: 12.5, color: "var(--pink-text)", background: "var(--surface-2)", borderRadius: 8, padding: "4px 7px", flexShrink: 0 },
   recordReason: { flex: 1, fontSize: 13.5, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   recordPoints: { color: "var(--gold-text)", fontWeight: 700, fontSize: 13, flexShrink: 0 },
   recordDeleteBtn: { width: 26, height: 26, borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text-muted)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
@@ -1740,7 +1740,7 @@ const styles = {
   weightRow: { display: "flex", alignItems: "center", gap: 8, marginTop: 8 },
   weightInput: { width: 62, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, padding: "6px 8px", color: "var(--text)", fontSize: 13, outline: "none" },
   setRow: { display: "flex", alignItems: "center", gap: 8, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "10px 12px", flexWrap: "wrap" },
-  activeTag: { background: "var(--teal)", color: "var(--text)", fontWeight: 700, fontSize: 10.5, borderRadius: 999, padding: "4px 9px", whiteSpace: "nowrap" },
+  activeTag: { background: "var(--pink)", color: "var(--text)", fontWeight: 700, fontSize: 10.5, borderRadius: 999, padding: "4px 9px", whiteSpace: "nowrap" },
   grid6: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 },
   slot: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 4px 10px", textAlign: "center", minHeight: 96, fontFamily: "inherit" },
   slotSpecial: { border: "1px solid rgba(255,200,75,0.5)", background: "rgba(255,200,75,0.07)" },
