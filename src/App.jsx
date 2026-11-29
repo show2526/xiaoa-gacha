@@ -525,6 +525,7 @@ export default function App() {
           <GachaTab
             available={available}
             activeSets={activeSets}
+            collection={collection}
             onDraw={performDraw}
             drawing={!!reveal}
           />
@@ -745,7 +746,7 @@ function RecordTab({ tasks, records, onAdd, onDelete, totalEarned }) {
 /*  Gacha Tab                                                           */
 /* ------------------------------------------------------------------ */
 
-function GachaTab({ available, activeSets, onDraw, drawing }) {
+function GachaTab({ available, activeSets, collection, onDraw, drawing }) {
   const readyDraws = Math.floor(available / POINTS_PER_DRAW);
   const pct = ((available % POINTS_PER_DRAW) / POINTS_PER_DRAW) * 100;
   const canDraw = available >= POINTS_PER_DRAW;
@@ -756,10 +757,24 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 2 }}>
+      <div style={{ textAlign: "center" }}>
+        <p style={styles.sectionTitle}>目前上架系列</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 6 }}>
+          {activeSets.map((set) => {
+            const found = collection.some((c) => c.setId === set.id);
+            return (
+              <p key={set.id} style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 16 }}>
+                {found ? set.name : "？？？系列"}
+              </p>
+            );
+          })}
+        </div>
+      </div>
+
       <img
         src={`${import.meta.env.BASE_URL}machine.png`}
         alt="扭蛋機"
-        style={{ height: 255, width: "auto", maxWidth: "100%", objectFit: "contain", display: "block" }}
+        style={{ height: Math.max(160, 225 - 18 * (activeSets.length - 1)), width: "auto", maxWidth: "100%", objectFit: "contain", display: "block" }}
       />
 
       <div style={{ width: "100%" }}>
