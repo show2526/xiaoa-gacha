@@ -249,8 +249,10 @@ export default function App() {
 
   /* ---------------- draw ---------------- */
   const performDraw = useCallback(
-    (set) => {
-      if (!set) return;
+    (sets) => {
+      if (!sets || sets.length === 0) return;
+      // 所有上架中的系列機率均等，抽到哪個系列後，再依該系列內的比例抽出一顆
+      const set = sets[Math.floor(Math.random() * sets.length)];
       const available2 = totalEarned - drawCount * POINTS_PER_DRAW;
       if (available2 < POINTS_PER_DRAW || reveal) return;
       const items = set.items;
@@ -648,7 +650,6 @@ function RecordTab({ records, onAdd, onDelete, totalEarned }) {
 /* ------------------------------------------------------------------ */
 
 function GachaTab({ available, activeSets, onDraw, drawing }) {
-  const [selectedId, setSelectedId] = useState(null);
   const readyDraws = Math.floor(available / POINTS_PER_DRAW);
   const pct = ((available % POINTS_PER_DRAW) / POINTS_PER_DRAW) * 100;
   const canDraw = available >= POINTS_PER_DRAW;
@@ -657,28 +658,14 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
     return <EmptyState text="後台目前還沒有上架扭蛋系列，等等看吧" />;
   }
 
-  const selected = activeSets.find((s) => s.id === selectedId) || activeSets[0];
+  const allItems = activeSets.flatMap((s) => s.items);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18, paddingTop: 6 }}>
-      {activeSets.length > 1 && (
-        <div style={styles.seriesChipRow}>
-          {activeSets.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setSelectedId(s.id)}
-              style={{ ...styles.seriesChip, ...(s.id === selected.id ? styles.seriesChipActive : {}) }}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
-      )}
+      <p style={styles.sectionTitle}>{activeSets.length > 1 ? "目前上架的系列" : "目前系列"}</p>
+      <p style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 18, marginTop: -10 }}>{activeSets.map((s) => s.name).join("、")}</p>
 
-      <p style={styles.sectionTitle}>目前系列</p>
-      <p style={{ color: "var(--pink-text)", fontWeight: 700, fontSize: 18, marginTop: -10 }}>{selected.name}</p>
-
-      <MachineGraphic items={selected.items} />
+      <MachineGraphic items={allItems} />
 
       <div style={{ width: "100%" }}>
         <div style={styles.progressTrack}>
@@ -691,7 +678,7 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
         </p>
       </div>
 
-      <button onClick={() => onDraw(selected)} disabled={!canDraw || drawing} style={styles.drawBtn}>
+      <button onClick={() => onDraw(activeSets)} disabled={!canDraw || drawing} style={styles.drawBtn}>
         <Sparkles size={18} /> 轉扭蛋
       </button>
 
