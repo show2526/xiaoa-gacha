@@ -686,7 +686,7 @@ function GachaTab({ available, activeSets, onDraw, drawing }) {
         </div>
         <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: 13, marginTop: 8 }}>
           {available >= POINTS_PER_DRAW
-            ? `可以抽 ${readyDraws} 次！`
+            ? `可以轉 ${readyDraws} 次扭蛋囉！`
             : `有${POINTS_PER_DRAW}點好棒點就能轉1次扭蛋喔！`}
         </p>
       </div>
