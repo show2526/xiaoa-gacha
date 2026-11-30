@@ -623,36 +623,17 @@ function AdminGate({ user, authReady, onClose, onSignIn, onSignOut }) {
 /* ------------------------------------------------------------------ */
 
 function RecordTab({ tasks, records, onAdd, onDelete, totalEarned }) {
-  const [reason, setReason] = useState("");
   const [date, setDate] = useState(TODAY());
   const [confirmId, setConfirmId] = useState(null);
-  const [mode, setModeState] = useState(() => {
-    try {
-      return localStorage.getItem("xahb-record-mode") === "type" ? "type" : "pick";
-    } catch {
-      return "pick";
-    }
-  });
   const [pickIdx, setPickIdx] = useState("");
-  const setMode = (m) => {
-    setModeState(m);
-    try {
-      localStorage.setItem("xahb-record-mode", m);
-    } catch {}
-  };
 
   const task = pickIdx === "" ? null : tasks[Number(pickIdx)] || null;
-  const canSubmit = mode === "type" || !!task;
+  const canSubmit = !!task;
 
   const submit = () => {
-    if (!canSubmit) return;
-    if (mode === "pick") {
-      onAdd(task.name, date, task.points || 1);
-      setPickIdx("");
-    } else {
-      onAdd(reason.trim() || "完成任務", date, 1);
-      setReason("");
-    }
+    if (!task) return;
+    onAdd(task.name, date, task.points || 1);
+    setPickIdx("");
     setDate(TODAY());
   };
   const shown = records.slice(0, RECORD_LIMIT);
@@ -661,40 +642,22 @@ function RecordTab({ tasks, records, onAdd, onDelete, totalEarned }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <section style={styles.card}>
         <p style={styles.cardLabel}>今天完成了什麼？</p>
-        <div style={styles.modeRow}>
-          <button style={{ ...styles.modeBtn, ...(mode === "pick" ? styles.modeBtnActive : {}) }} onClick={() => setMode("pick")}>
-            選擇項目
-          </button>
-          <button style={{ ...styles.modeBtn, ...(mode === "type" ? styles.modeBtnActive : {}) }} onClick={() => setMode("type")}>
-            自己輸入
-          </button>
-        </div>
-        {mode === "pick" ? (
-          <select value={pickIdx} onChange={(e) => setPickIdx(e.target.value)} style={styles.selectInput}>
-            <option value="">請選擇做了什麼事…</option>
-            {tasks.map((t, i) => (
-              <option key={i} value={i}>
-                {t.name}
-                {t.points > 1 ? `（+${t.points}）` : ""}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            placeholder="例如：喝滿 2000cc 的水"
-            style={styles.textInput}
-          />
-        )}
+        <select value={pickIdx} onChange={(e) => setPickIdx(e.target.value)} style={styles.selectInput}>
+          <option value="">請選擇做了什麼事…</option>
+          {tasks.map((t, i) => (
+            <option key={i} value={i}>
+              {t.name}
+              {t.points > 1 ? `（+${t.points}）` : ""}
+            </option>
+          ))}
+        </select>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <div style={styles.dateWrap}>
             <CalendarDays size={15} color="var(--text-muted)" />
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={styles.dateInput} />
           </div>
           <button onClick={submit} disabled={!canSubmit} style={{ ...styles.primaryBtn, ...(canSubmit ? {} : { opacity: 0.5 }) }}>
-            好棒點 +{mode === "pick" && task ? task.points || 1 : 1}
+            好棒點 +{task ? task.points || 1 : 1}
           </button>
         </div>
       </section>
