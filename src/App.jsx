@@ -55,6 +55,13 @@ function formatDate(iso) {
   return `${y}${d.getMonth() + 1}/${d.getDate()}`;
 }
 
+// 記錄頁用：日期後面加星期，例如 12/7（一）
+function formatDateWithDay(iso) {
+  if (!iso) return "";
+  const d = new Date(iso + "T00:00:00");
+  return `${formatDate(iso)}（${"日一二三四五六"[d.getDay()]}）`;
+}
+
 function itemWeight(it) {
   if (typeof it.weight === "number" && it.weight > 0) return it.weight;
   return it.isSpecial ? DEFAULT_WEIGHT_SPECIAL : DEFAULT_WEIGHT_NORMAL;
@@ -673,7 +680,7 @@ function RecordTab({ tasks, records, onAdd, onDelete, totalEarned }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {shown.map((r) => (
               <div key={r.id} style={styles.recordRow}>
-                <div style={styles.recordDateBadge}>{formatDate(r.date)}</div>
+                <div style={styles.recordDateBadge}>{formatDateWithDay(r.date)}</div>
                 <p style={styles.recordReason}>{r.reason}</p>
                 <span style={styles.recordPoints}>+{r.points}</span>
                 {confirmId === r.id ? (
@@ -1728,7 +1735,7 @@ const styles = {
   primaryBtn: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "var(--pink)", color: "var(--text)", fontWeight: 700, fontSize: 13.5, border: "none", borderRadius: 12, padding: "10px 14px", cursor: "pointer" },
   sectionTitle: { fontWeight: 700, fontSize: 14.5 },
   recordRow: { display: "flex", alignItems: "center", gap: 10, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "10px 12px" },
-  recordDateBadge: { fontFamily: "'Baloo 2', sans-serif", fontSize: 12.5, color: "var(--pink-text)", background: "var(--surface-2)", borderRadius: 8, padding: "4px 7px", flexShrink: 0 },
+  recordDateBadge: { fontFamily: "'Baloo 2', sans-serif", fontSize: 12.5, color: "var(--pink-text)", background: "var(--surface-2)", borderRadius: 8, padding: "4px 7px", flexShrink: 0, whiteSpace: "nowrap" },
   recordReason: { flex: 1, fontSize: 13.5, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   recordPoints: { color: "var(--gold-text)", fontWeight: 700, fontSize: 13, flexShrink: 0 },
   recordDeleteBtn: { width: 26, height: 26, borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text-muted)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
